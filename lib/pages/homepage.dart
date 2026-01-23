@@ -577,10 +577,13 @@ class WaveGradientShader {
     colors.add(Colors.white);
     stops.add(1.0);
     colors.add(Colors.white);
+    final double rotateProgress = math.sin(waveProgress * 2 * math.pi) * 0.2;
 
     return LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
+      begin: Alignment.bottomCenter.add(
+        AlignmentGeometry.xy(rotateProgress, 0),
+      ),
+      end: Alignment.topCenter.add(AlignmentGeometry.xy(-rotateProgress, 0)),
       stops: stops,
       colors: colors,
     ).createShader(bounds);
