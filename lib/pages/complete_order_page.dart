@@ -248,7 +248,6 @@ class _CompleteOrderPageState extends State<CompleteOrderPage> {
         orderManager.currentOrder.value.base?.color ?? Colors.white;
 
     final Color blendedColor = blendColors([baseColor, step2Color, step3Color]);
-    print(hasCompletedOrder);
     if (hasCompletedOrder) {
       return <Color>[
         blendedColor,

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:get/get_instance/get_instance.dart';
 import 'package:get/route_manager.dart';
@@ -13,12 +16,40 @@ class Homepage extends StatefulWidget {
   State<Homepage> createState() => _HomepageState();
 }
 
-class _HomepageState extends State<Homepage> {
+class _HomepageState extends State<Homepage>
+    with SingleTickerProviderStateMixin {
   final OrderProvider orderManager = Get.find<OrderProvider>();
   int currentStep = 1;
   Color step1Color = Colors.white;
   Color step2Color = Colors.white;
   Color step3Color = Colors.white;
+  late final AnimationController _waveController;
+  Timer? _waveStopTimer;
+  int _activeWaveLayer = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _waveStopTimer?.cancel();
+    _waveController.dispose();
+    super.dispose();
+  }
+
+  void _triggerWave(int layer) {
+    _waveStopTimer?.cancel();
+    _waveController.forward(from: 0);
+    setState(() {
+      _activeWaveLayer = layer;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -159,6 +190,7 @@ class _HomepageState extends State<Homepage> {
                                 .toList(),
                           );
                         });
+                        _triggerWave(2);
                       }
                     },
                     child: Container(
@@ -253,6 +285,7 @@ class _HomepageState extends State<Homepage> {
                   orderManager.setBase(step1Options[i]);
                   step1Color = step1Options[i].color;
                 });
+                _triggerWave(1);
               },
               child: Container(
                 alignment: AlignmentDirectional.centerStart,
@@ -295,34 +328,22 @@ class _HomepageState extends State<Homepage> {
     return Center(
       child: Transform.scale(
         scale: 1.2,
-        child: ShaderMask(
-          shaderCallback: (bounds) {
-            return LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              stops: const [
-                0.0,
-                0.35,
-                0.35,
-                0.45,
-                0.45,
-                0.52,
-                0.52,
-                //only fill the cup and not the straw
-                1.0,
-              ],
-              colors: [
-                step1Color,
-                step1Color,
-                step2Color,
-                step2Color,
-                step3Color,
-                step3Color,
-                //only fill the cup and not the straw
-                Colors.white,
-                Colors.white,
-              ],
-            ).createShader(bounds);
+        child: AnimatedBuilder(
+          animation: _waveController,
+          builder: (context, child) {
+            return ShaderMask(
+              shaderCallback: (bounds) {
+                return WaveGradientShader(
+                  bounds: bounds,
+                  step1Color: step1Color,
+                  step2Color: step2Color,
+                  step3Color: step3Color,
+                  waveProgress: _waveController.value,
+                  activeLayer: _activeWaveLayer,
+                ).createShader();
+              },
+              child: child,
+            );
           },
           child: Image.asset("assets/images/cup.png"),
         ),
@@ -367,6 +388,7 @@ class _HomepageState extends State<Homepage> {
                                 .toList(),
                           );
                         });
+                        _triggerWave(3);
                       }
                     },
                     child: Container(
@@ -445,6 +467,123 @@ class _HomepageState extends State<Homepage> {
       result = Color.lerp(result, colors[i], 1 / (i + 1))!;
     }
     return result;
+  }
+}
+
+class WavePainter extends CustomPainter {
+  final double animationValue;
+  final Color color;
+
+  WavePainter({required this.animationValue, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+
+    final amplitude = 20 * (1 - animationValue);
+    final waveLength = size.width / 2;
+    final offset = animationValue * waveLength * 2;
+
+    path.moveTo(0, size.height / 2);
+
+    for (double x = 0; x <= size.width; x++) {
+      final y =
+          size.height / 2 +
+          amplitude * math.sin((x + offset) * 2 * math.pi / waveLength);
+      path.lineTo(x, y);
+    }
+
+    path.lineTo(size.width, size.height);
+    path.lineTo(0, size.height);
+    path.close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(WavePainter oldDelegate) {
+    return oldDelegate.animationValue != animationValue ||
+        oldDelegate.color != color;
+  }
+}
+
+class WaveGradientShader {
+  final Rect bounds;
+  final Color step1Color;
+  final Color step2Color;
+  final Color step3Color;
+  final double waveProgress;
+  final int activeLayer;
+
+  WaveGradientShader({
+    required this.bounds,
+    required this.step1Color,
+    required this.step2Color,
+    required this.step3Color,
+    required this.waveProgress,
+    required this.activeLayer,
+  });
+
+  Shader createShader() {
+    const layer1Start = 0.0;
+    const layer1End = 0.35;
+    const layer2Start = 0.35;
+    const layer2End = 0.45;
+    const layer3Start = 0.45;
+    const layer3End = 0.52;
+
+    final amplitude = 0.02 * (1 - waveProgress);
+    final frequency = 4.0;
+    final phase = waveProgress * 2 * math.pi * 2;
+
+    List<double> stops = [];
+    List<Color> colors = [];
+
+    void addWaveStops(
+      double layerStart,
+      double layerEnd,
+      Color color,
+      bool hasWave,
+    ) {
+      if (hasWave && amplitude > 0.001) {
+        int steps = 20;
+        for (int i = 0; i <= steps; i++) {
+          double t = i / steps;
+          double wave =
+              amplitude * math.sin(frequency * 2 * math.pi * t + phase);
+
+          stops.add(layerStart + (layerEnd - layerStart) * t - wave);
+          colors.add(color);
+        }
+      } else {
+        stops.add(layerStart);
+        colors.add(color);
+        stops.add(layerEnd);
+        colors.add(color);
+      }
+    }
+
+    addWaveStops(layer1Start, layer1End, step1Color, activeLayer == 1);
+
+    addWaveStops(layer2Start, layer2End, step2Color, activeLayer == 2);
+
+    addWaveStops(layer3Start, layer3End, step3Color, activeLayer == 3);
+
+    stops.add(layer3End);
+    colors.add(Colors.white);
+    stops.add(1.0);
+    colors.add(Colors.white);
+
+    return LinearGradient(
+      begin: Alignment.bottomCenter,
+      end: Alignment.topCenter,
+      stops: stops,
+      colors: colors,
+    ).createShader(bounds);
   }
 }
 

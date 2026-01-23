@@ -115,7 +115,7 @@ class _OrderCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withAlpha(20),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -146,7 +146,7 @@ class _OrderCard extends StatelessWidget {
                 Text(
                   "Gemaakt op ${order.createdAt.toLocal().toString().split(' ').first}",
                   style: TextStyle(
-                    color: Color(0xff6C3D51).withOpacity(0.8),
+                    color: Color(0xff6C3D51).withAlpha(200),
                     fontSize: 14,
                   ),
                 ),
